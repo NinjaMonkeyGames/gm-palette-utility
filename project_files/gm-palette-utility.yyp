@@ -22,6 +22,7 @@
     {"id":{"name":"obj_palette_controller","path":"objects/obj_palette_controller/obj_palette_controller.yy",},},
     {"id":{"name":"obj_unit_test","path":"objects/obj_unit_test/obj_unit_test.yy",},},
     {"id":{"name":"rm_main","path":"rooms/rm_main/rm_main.yy",},},
+    {"id":{"name":"spt_input_validation","path":"scripts/spt_input_validation/spt_input_validation.yy",},},
     {"id":{"name":"snd_click","path":"sounds/snd_click/snd_click.yy",},},
     {"id":{"name":"snd_disabled","path":"sounds/snd_disabled/snd_disabled.yy",},},
     {"id":{"name":"snd_hover","path":"sounds/snd_hover/snd_hover.yy",},},

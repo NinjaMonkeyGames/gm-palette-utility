@@ -11,6 +11,7 @@
 		- [Methods](#methods)
 		- [Button states](#button-states)
 		- [Selection modes](#selection-modes)
+		- [Input validation](#input-validation)
 		- [Usage examples](#usage-examples)
 	- [CODE SECTIONS](#code-sections)
 		- [RM\_MAIN - CREATE](#rm_main---create)
@@ -34,6 +35,7 @@
 		- [OBJ\_PALETTE\_CONTROLLER - DRAW](#obj_palette_controller---draw)
 		- [OBJ\_PALETTE\_CONTROLLER - CLEAN UP](#obj_palette_controller---clean-up)
 		- [OBJ\_UNIT\_TEST - CREATE](#obj_unit_test---create)
+		- [INPUT VALIDATION SCRIPT](#input-validation-script)
 	- [KNOWN LIMITATIONS](#known-limitations)
 	- [TROUBLESHOOTING](#troubleshooting)
 	- [EXTENDING THE PALETTE](#extending-the-palette)
@@ -68,6 +70,7 @@ using one object instance per button.*
 
 - A version of GameMaker that supports struct constructors and `array_get_index()`.
 - An `obj_palette_controller` object with Create, Step, Draw and Clean Up events.
+- The input validation script, which provides `validate()`.
 - An instance layer named `lyr_gui` in the first room.
 - These assets, which are the constructor's defaults:
 
@@ -106,7 +109,8 @@ The overview at the top of the Create event lists every section of code. Each se
 | `6`   | Draw     | Runs each palette's draw                      |
 | `7`   | Clean Up | Destroys palettes and releases the controller |
 
-The project initialisation code in `rm_main` is numbered separately.
+The project initialisation code in `rm_main` and the input validation script each have their own
+numbering, which also starts at 0.
 
 ## API
 
@@ -177,7 +181,8 @@ Internal methods:
 | `guard_alive()`      | Throws an error if the palette has been destroyed.   |
 | `play_sound(_sound)` | Plays a sound once, if it exists.                    |
 
-`set_state()`, `set_sticky()` and `select_button()` ignore button IDs that do not exist.
+`set_state()`, `set_sticky()` and `select_button()` ignore button IDs that do not exist, including -1. The result of
+`get_button_id()` can therefore be passed straight to them.
 
 ### Button states
 
@@ -211,6 +216,22 @@ By default, any number of buttons can be active at once. For a picker, such as a
 - The active button can still be toggled off, leaving nothing selected.
 - The rule also applies to `set_state()`, not only to clicks.
 - If several buttons are active when the mode is turned on, only the one with the lowest ID stays active.
+
+### Input validation
+
+The constructor, and every public method that takes an argument, checks its arguments with `validate()` before using
+them. An invalid argument throws an error in uppercase that names the function and the argument, counting from 0.
+
+- Values are rejected, not corrected. A scale below the minimum throws an error.
+- Assets must be of the right kind, such as a sprite for `_sprite_enabled`.
+- States must be a `PALETTE_STATE` value, and true or false arguments must be real booleans, not 1 or 0.
+- Button IDs must be whole numbers of -1 or above. An ID that is too high is ignored, not rejected.
+
+The constructor only accepts sounds that exist. To silence a sound, set it to -1 afterwards:
+
+```gml
+example_palette.sound_hover = -1;
+```
 
 ### Usage examples
 
@@ -270,6 +291,7 @@ This section covers each section of code:
 - `obj_palette_controller` - Draw
 - `obj_palette_controller` - Clean Up
 - `obj_unit_test` - Create
+- Input validation script
 
 ### RM_MAIN - CREATE
 
@@ -321,11 +343,12 @@ persistent, run this code only once, otherwise returning to the room generates a
 
 Each time a palette is generated, the constructor then:
 
-1. Sets core variables and imports the arguments.
-2. Builds the model.
-3. Builds the view.
-4. Synchronises the view for the first time.
-5. Pushes the palette to the global array.
+1. Validates the arguments.
+2. Sets core variables and imports the arguments.
+3. Builds the model.
+4. Builds the view.
+5. Synchronises the view for the first time.
+6. Pushes the palette to the global array.
 
 #### Constants and soft limits
 
@@ -337,8 +360,8 @@ Each time a palette is generated, the constructor then:
 | `PALETTE_Y_GAP`                | `8`    | Vertical gap between buttons, in pixels.               |
 | `PALETTE_HOVER_SHRINK`         | `0.1`  | Amount subtracted from the enabled scale when hovered. |
 
-Values below a limit are raised to it. The `PALETTE_` prefix avoids name clashes, as macros are shared by the whole
-project.
+Arguments below a limit are rejected. See [Input validation](#input-validation). The `PALETTE_` prefix avoids name
+clashes, as macros are shared by the whole project.
 
 #### Singleton guard
 
@@ -367,7 +390,7 @@ Defines the `palette` constructor. See [Constructor](#constructor) for its param
 | `cache_cursor`     | `window_get_cursor()`      | Cursor to restore when no usable button is hovered.  |
 | `is_cursor_active` | `false`                    | True while this palette is showing the hand pointer. |
 
-Each argument is also stored under its own name without the leading underscore, after any limit is applied. The layout
+Each argument is also stored under its own name without the leading underscore. The layout
 and appearance values are then copied into the model and view. Changing these variables later has no effect on the
 palette, except for the four sounds, which are read each time they are played.
 
@@ -473,6 +496,23 @@ the order they were created, so the newest appears on top.
 
 Runs the project's unit tests. It is only created when a CI environment is detected. See [Unit testing](#unit-testing).
 
+### INPUT VALIDATION SCRIPT
+
+Registers one schema per function when the game starts, before the first room. A schema is an array of rules, one for
+each argument, in the same order.
+
+| Stage | Contents                                                         |
+| :---- | :--------------------------------------------------------------- |
+| `0`   | Storage for the schemas                                          |
+| `1`   | `validate()` and the functions that check a value against a rule |
+| `2`   | Checks that each schema is well formed when it is registered     |
+| `3`   | The palette's schemas                                            |
+
+Only stage 3 is specific to this project. A mistake in a schema throws an error starting with `SCHEMA ERROR` when the
+game starts. The comments at the top of the script describe every rule type and option.
+
+`play_sound()` has no schema, because it is internal and is expected to ignore sounds that do not exist.
+
 ## KNOWN LIMITATIONS
 
 - **Room coordinates only.** `step()` uses `mouse_x` and `mouse_y`, which match the Draw event. To draw in the Draw GUI
@@ -481,8 +521,7 @@ Runs the project's unit tests. It is only created when a CI environment is detec
 - **Overlapping palettes.** Each palette handles input separately, so one click can select a button in both.
 - **Shared cursor.** Other code that sets the cursor every step can override the hand pointer. The grid project's
   `set_cursor()` does this if both controllers share a room.
-- **Limited argument checks.** Only the scales and `_line_break_qty` have limits. Other invalid arguments are not
-  caught.
+- **Frame counts are not compared.** Validation does not check that the three sprites have the same number of frames.
 - **Fixed layout.** Position, gaps and sprites cannot be changed through the API after a palette is generated.
 - **Selections are not saved.** To keep one between rooms or sessions, store the result of `get_active_ids()` and
   restore it with `set_state()`.
@@ -495,6 +534,7 @@ Runs the project's unit tests. It is only created when a CI environment is detec
 | A button shows the wrong image when toggled.    | The sprites have different numbers of frames.          |
 | A change to `model` does not appear.            | `is_dirty` was not set. Use the API instead.           |
 | `PALETTE INSTANCE HAS BEEN DESTROYED`           | Method called after `destroy()` or a room change.      |
+| `NO SCHEMA REGISTERED UNDER THIS NAME`          | The function has no schema in the validation script.   |
 | `Palette controller already exists` in the log. | A duplicate was rejected. The original is unaffected.  |
 
 ## EXTENDING THE PALETTE
@@ -502,10 +542,11 @@ Runs the project's unit tests. It is only created when a CI environment is detec
 When adding an API method that changes a palette:
 
 1. Call `guard_alive()` first.
-2. Check any button ID with `is_valid_id()`.
-3. Change the model only, never the view.
-4. Set `model.is_dirty` to `true`.
-5. Define the method above the Finalise section `[4]`, and add its tag to the overview at the top of the Create event.
+2. Call `validate()` next, and register a schema under the same name in stage 3 of the validation script.
+3. Check any button ID with `is_valid_id()`.
+4. Change the model only, never the view.
+5. Set `model.is_dirty` to `true`.
+6. Define the method above the Finalise section `[4]`, and add its tag to the overview at the top of the Create event.
 
 When adding a button state, add it to `PALETTE_STATE`, give it a look in `sync_view()`, and decide how
 `select_button()` should treat it.

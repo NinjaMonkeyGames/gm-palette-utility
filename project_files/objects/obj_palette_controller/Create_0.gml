@@ -113,6 +113,16 @@ function palette
 )
 constructor
 {
+    validate("palette",
+        _sprite_enabled, _sprite_disabled, _sprite_inset,
+        _scale_enabled, _scale_disabled, _scale_inset,
+        _alpha_enabled, _alpha_disabled, _alpha_inset,
+        _angle_enabled, _angle_disabled, _angle_inset,
+        _x_offset, _y_offset,
+        _line_break_qty,
+        _sound_click, _sound_hover,
+        _sound_inset, _sound_disabled);
+
     // Core variables [2.2]
 
     is_destroyed     = false;
@@ -125,9 +135,9 @@ constructor
     sprite_enabled  = _sprite_enabled;
     sprite_disabled = _sprite_disabled;
     sprite_inset    = _sprite_inset;
-    scale_enabled   = max(PALETTE_LIMIT_SCALE_MIN, _scale_enabled);
-    scale_disabled  = max(PALETTE_LIMIT_SCALE_MIN, _scale_disabled);
-    scale_inset     = max(PALETTE_LIMIT_SCALE_MIN, _scale_inset);
+    scale_enabled   = _scale_enabled;
+    scale_disabled  = _scale_disabled;
+    scale_inset     = _scale_inset;
     alpha_enabled   = _alpha_enabled;
     alpha_disabled  = _alpha_disabled;
     alpha_inset     = _alpha_inset;
@@ -136,7 +146,7 @@ constructor
     angle_inset     = _angle_inset;
     x_offset        = _x_offset;
     y_offset        = _y_offset;
-    line_break_qty  = max(PALETTE_LIMIT_LINE_BREAK_MIN, floor(_line_break_qty));
+    line_break_qty  = _line_break_qty;
     sound_click     = _sound_click;
     sound_hover     = _sound_hover;
     sound_inset     = _sound_inset;
@@ -166,7 +176,7 @@ constructor
         array_push(model.buttons,
         {
             state  : PALETTE_STATE.NORMAL,
-            sticky : true,    // True = toggles, false = click only.
+            sticky : false,					// True = toggles, false = click only.
         });
     }
 
@@ -299,6 +309,8 @@ constructor
      */
     static is_valid_id = function(_id)
     {
+        validate("is_valid_id", _id);
+
         return (_id >= 0 && _id < model.button_qty);
     }
 
@@ -326,6 +338,7 @@ constructor
     static get_button_id = function(_x = mouse_x, _y = mouse_y)
     {
         guard_alive();
+        validate("get_button_id", _x, _y);
 
         var _pitch_x = model.button_width  + model.x_gap;
         var _pitch_y = model.button_height + model.y_gap;
@@ -359,6 +372,7 @@ constructor
     static set_state = function(_id, _state)
     {
         guard_alive();
+        validate("set_state", _id, _state);
 
         if (!is_valid_id(_id)) then return;
 
@@ -387,6 +401,7 @@ constructor
     static select_button = function(_id)
     {
         guard_alive();
+        validate("select_button", _id);
 
         if (!is_valid_id(_id)) then return;
 
@@ -420,6 +435,7 @@ constructor
     static set_hover = function(_id)
     {
         guard_alive();
+        validate("set_hover", _id);
 
         if (_id == model.hovered_id) then return;
 
@@ -442,6 +458,7 @@ constructor
     static set_pressed = function(_id)
     {
         guard_alive();
+        validate("set_pressed", _id);
 
         if (_id == model.pressed_id) then return;
 
@@ -490,6 +507,7 @@ constructor
     static get_state = function(_id)
     {
         guard_alive();
+        validate("get_state", _id);
 
         return is_valid_id(_id) ? model.buttons[_id].state : undefined;
     }
@@ -526,6 +544,7 @@ constructor
     static set_sticky = function(_id, _sticky)
     {
         guard_alive();
+        validate("set_sticky", _id, _sticky);
 
         if (!is_valid_id(_id)) then return;
 
@@ -543,6 +562,7 @@ constructor
     static set_single_select = function(_enabled)
     {
         guard_alive();
+        validate("set_single_select", _enabled);
 
         model.is_single_select = _enabled;
 

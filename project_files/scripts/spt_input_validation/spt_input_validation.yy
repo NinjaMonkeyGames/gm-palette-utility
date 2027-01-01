@@ -1,0 +1,13 @@
+{
+  "$GMScript":"v1",
+  "%Name":"spt_input_validation",
+  "isCompatibility":false,
+  "isDnD":false,
+  "name":"spt_input_validation",
+  "parent":{
+    "name":"gm-palette-utility",
+    "path":"gm-palette-utility.yyp",
+  },
+  "resourceType":"GMScript",
+  "resourceVersion":"2.0",
+}
