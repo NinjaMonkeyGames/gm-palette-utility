@@ -17,7 +17,7 @@ window_set_caption("Palette Utility v" + GM_version); // Set window caption text
  * @description Runs unit tests if it detects a CI environment.
  */
 
-global.debug_enabled = environment_get_variable("CI") == "";
+global.debug_enabled = environment_get_variable("CI") != "";
 if (global.debug_enabled == true)
 {
     global.unit_test = instance_create_layer(0, 0, "lyr_gui", obj_unit_test); // [1.1]
