@@ -5,6 +5,7 @@ practices followed across NinjaMonkeyGames projects. Consistent, high-quality co
 development process. Questions? Contact the repository owner using the details in the footer.
 
 ---
+<!-- cspell:ignore minlen maxlen -->
 <!-- markdownlint-disable MD013 -->
 ## TABLE OF CONTENTS
 
@@ -27,6 +28,9 @@ development process. Questions? Contact the repository owner using the details i
     - [Code comment style](#code-comment-style)
     - [Spelling exceptions (cspell)](#spelling-exceptions-cspell)
   - [GameMaker Development](#gamemaker-development)
+    - [Project Structure](#project-structure)
+      - [Index tags](#index-tags)
+      - [How the code links to DEVELOPER.md](#how-the-code-links-to-developermd)
     - [Coding Standards \& Best Practices](#coding-standards--best-practices)
       - [1. Naming Conventions](#1-naming-conventions)
       - [2. Global Declarations](#2-global-declarations)
@@ -37,6 +41,14 @@ development process. Questions? Contact the repository owner using the details i
       - [7. Testing](#7-testing)
       - [8. Feather (static analysis)](#8-feather-static-analysis)
       - [9. Instance \& Scope Safety](#9-instance--scope-safety)
+    - [Adding a New Function](#adding-a-new-function)
+      - [1. Write the function](#1-write-the-function)
+      - [2. Register its schema](#2-register-its-schema)
+      - [3. Add its unit tests](#3-add-its-unit-tests)
+      - [4. Document it](#4-document-it)
+      - [Adding a constructor parameter](#adding-a-constructor-parameter)
+    - [Adding a Unit Test](#adding-a-unit-test)
+    - [Combining Modules](#combining-modules)
     - [Principles](#principles)
       - [1. The principle of Model-View-Controller (MVC) separation](#1-the-principle-of-model-view-controller-mvc-separation)
       - [2. The principle of defensive programming](#2-the-principle-of-defensive-programming)
@@ -207,7 +219,7 @@ When the fix is ready:
 #### Pull requests
 
 - All merges into `master` or `develop` happen via pull request — no direct pushes.
-- A pull request into `master` must come from a `release/*` or `hotfix/*` branch. Enforced by the `Branch Policy Check`
+- A pull request into `master` must come from a `release/*` or `hotfix/*` branch. Enforced by the `check-source-branch`
   required status check — see [Continuous integration checks](#continuous-integration-checks).
 - `feature/*` → `develop` pull requests must be **squash merged**.
 - `release/*` and `hotfix/*` pull requests must use a regular **merge commit** (not squash, not rebase) — this keeps
@@ -225,8 +237,18 @@ When the fix is ready:
 
 #### Closing issues
 
-⚠️ Closing issues automatically happens when merge with develop branch is complete.
-`.github/workflows/close-referenced-issues.yaml`.
+Issues are closed automatically once the pull request that references them has been merged into `develop`. This is done
+by `.github/workflows/close-referenced-issues.yaml`, so there is no need to close them by hand.
+
+The reference must be on its own line, and start with exactly `Close`, `Fix` or `Reference`, followed by the issue
+number:
+
+```text
+Close #123
+```
+
+⚠️ The keyword is case-sensitive, and only these three forms are accepted. Variations such as `close`, `Closes` or
+`Fixed` are rejected by commitlint.
 
 ---
 
@@ -290,7 +312,7 @@ Signed-off-by: Jane Doe <jane@example.com>
 
 ### Continuous integration checks
 
-Pushing to any branch, and opening a pull request into `develop` or `master`, trigger automated checks:
+Pushing to one of the branches below, and opening a pull request, trigger automated checks:
 
 | Check                      | Runs on                          | What it checks                                       |
 | -------------------------- | -------------------------------- | ---------------------------------------------------- |
@@ -361,12 +383,114 @@ repo, not just where it's actually used.
 Everything about writing GML for this project itself — naming, style, structure, and the principles behind
 them.
 
+### Project Structure
+
+Every NinjaMonkeyGames utility project is built around one **component**, such as a grid or a palette, and has the same
+layout. In this guide, `example` stands for the component's name, so `obj_example_controller` means
+`obj_grid_controller` in the grid project and `obj_palette_controller` in the palette project.
+
+| Asset                    | Purpose                                                                         |
+| ------------------------ | ------------------------------------------------------------------------------- |
+| `rm_main`                | Creation code: sets the caption, runs the tests in CI and loads the controller. |
+| `obj_example_controller` | Holds the constructor, and runs every component created from it.                |
+| `spt_input_validation`   | Provides `validate()`, and holds one schema per function.                       |
+| `obj_unit_test`          | Tests every input. Only created when a CI environment is detected.              |
+| `DEVELOPER.md`           | Technical manual: what the component does, its API and its internal logic.      |
+
+The controller is a singleton. Its Create event defines the constructor, its Step and Draw events loop through every
+component in `global.example_list`, and its Clean Up event destroys them.
+
+Inside the constructor, each component is split into a `model` struct, a `view` struct and a set of static methods. See
+[The principle of Model-View-Controller (MVC) separation][mvc-principle].
+
+#### Index tags
+
+Code is divided into numbered sections, and each section has a matching tag in a comment. Searching for a tag such as
+`[3.1a]` takes you straight to its code.
+
+Each file starts with a banner. In the controller's Create event, the validation script and the unit tests, the banner
+contains an **overview** that lists every tag in that file:
+
+```gml
+// =============================================================================
+// EXAMPLE CONTROLLER: CREATE EVENT [Phases 0-4]
+// =============================================================================
+//
+// CREATE EVENT
+//   1   Controller initialisation
+//       1.1 Singleton guard (paired with Clean Up 7.1)   1.2 Globals
+// =============================================================================
+
+// Singleton guard [1.1]
+```
+
+| Tag        | Level       | Example                            |
+| ---------- | ----------- | ---------------------------------- |
+| `[n]`      | Phase       | `[4]` Finalise                     |
+| `[n.n]`    | Section     | `[1.1]` Singleton guard            |
+| `[n.na]`   | Sub-section | `[3.2a]` First API method          |
+| `[n.na.n]` | Step        | `[3.2a.1]` Step inside sub-section |
+
+Numbering starts at 0 and carries on through the controller's events:
+
+| Phase | Event    | Contents                                        |
+| ----- | -------- | ----------------------------------------------- |
+| `0`   | Create   | Constants and limits                            |
+| `1`   | Create   | Controller initialisation                       |
+| `2`   | Create   | Constructor setup                               |
+| `3`   | Create   | Model and view `3.1`, API `3.2`, events `3.3`   |
+| `4`   | Create   | Initial build and registration                  |
+| `5`   | Step     | Runs each component's step                      |
+| `6`   | Draw     | Runs each component's draw                      |
+| `7`   | Clean Up | Destroys components and releases the controller |
+
+`rm_main`, `spt_input_validation` and `obj_unit_test` are numbered separately, and each starts at 0. When referring to a
+tag in another file, name the file as well.
+
+Rules for tags:
+
+- Every tag in an overview must exist in the code, and every section in the code must be in the overview.
+- A tag must be unique within its file, or within the controller's events.
+- Add new items to the end of their section, using the next free letter or number. Don't renumber existing tags, as
+  other comments and `DEVELOPER.md` refer to them.
+- If a tag does have to change, search the whole project for it, including `DEVELOPER.md`, and update every reference.
+
+#### How the code links to DEVELOPER.md
+
+The comments and [DEVELOPER.md](DEVELOPER.md) describe the same structure at different levels:
+
+| Where          | What it explains                                           |
+| -------------- | ---------------------------------------------------------- |
+| Overview       | Where everything is in the file.                           |
+| Tagged comment | Why that section works the way it does, in a line or two.  |
+| JSDoc          | How to call one function: its parameters and return value. |
+| `DEVELOPER.md` | How the parts work together, and how to use the component. |
+
+The tags join them up. The "Code sections" part of `DEVELOPER.md` follows the same order as the code, and each of its
+headings gives the index tags it covers. To go from the manual to the code, search for the tag. To go from the code to
+the manual, search `DEVELOPER.md` for the same tag.
+
+Update `DEVELOPER.md` in the same pull request whenever you change:
+
+| Change                            | Update in `DEVELOPER.md`                                       |
+| --------------------------------- | -------------------------------------------------------------- |
+| A public method                   | The Methods tables                                             |
+| A constructor parameter           | The Constructor table                                          |
+| A macro, global or model variable | Its table under "Code sections"                                |
+| A tag                             | Every place that mentions it                                   |
+| What a component does or can't do | The relevant section, "Known limitations" or "Troubleshooting" |
+
 ### Coding Standards & Best Practices
 
 #### 1. Naming Conventions
 
 - **Constants:** Must be declared in `UPPER_CASE`.
-- **Local Variables:** Must be `lower_case` and prefixed with an underscore (e.g., `_player_health`).
+- **Macros:** Are shared by the whole project, so prefix new ones with the component's name (e.g.,
+  `#macro PALETTE_X_GAP 8`).
+- **Local Variables & Parameters:** Must be `lower_case` and prefixed with an underscore (e.g., `_player_health`).
+- **Instance, Struct & Global Variables:** Must be `lower_case` with no prefix (e.g., `x_offset`, `global.grid_list`).
+  Start booleans with `is_` (e.g., `is_dirty`).
+- **Functions & Methods:** Must be `lower_case` and start with a verb where possible (e.g., `set_state`).
 - **Assets:** Must be in `snake_case` and prefixed with a prefix type code (e.g., `spr_player_idle`,
   `obj_enemy_boss`).
 
@@ -389,10 +513,16 @@ them.
 #### 2. Global Declarations
 
 - Declare every global (`global.foo`) in one centralized, well-known place — e.g. a single controller object's Create
-  event, or one dedicated init script — rather than scattering first-use declarations across the codebase. GML has no
-  file-level scope to declare them at; `global.` variables can technically be created from anywhere, which is exactly
-  why centralizing them is a convention worth enforcing.
-- Functions may reference global variables but are prohibited from introducing new global symbols.
+  event, or one dedicated init script — rather than scattering first-use declarations across the codebase. `global.`
+  variables can technically be created from anywhere, which is exactly why centralizing them is a convention worth
+  enforcing. In these projects, that place is:
+  - The controller's Create event `[1.2]`, for the component's own globals.
+  - The top of `spt_input_validation`, for the schemas.
+  - `rm_main`'s creation code, for project-wide settings such as `global.debug_enabled`.
+  - `obj_unit_test`, for the test counters.
+- Functions may reference global variables but are prohibited from introducing new global symbols. The one exception is
+  `spt_input_validation`, whose functions create their own storage if it is missing, because GameMaker doesn't
+  guarantee which script runs first.
 - Mark persistence deliberately: use a single persistent controller/manager instance (created once, e.g. in the
   project's first room) to survive room changes, rather than marking many individual gameplay objects `persistent`.
   Scattering the persistence flag around makes it hard to reason about what actually survives a room change.
@@ -412,7 +542,8 @@ them.
 - **Draw Events:** The Draw event must be reserved exclusively for rendering/drawing commands. It is strictly
   prohibited to place game logic, state calculations, or data processing within any Draw event.
 
-  ℹ️ **One exception to this rule is for toggling draw on or off.**
+  ℹ️ **There are two exceptions to this rule:** toggling draw on or off, and calling `sync_view()`, which rebuilds the
+  cached draw data if the model has changed since the last frame.
 
 [mvc-principle]: #1-the-principle-of-model-view-controller-mvc-separation
 
@@ -441,10 +572,13 @@ them.
   a function as side-effect-free, which improves autocomplete/optimisation hints and documents intent for reviewers.
   Don't invent tags GameMaker doesn't recognize (e.g. there's no `@since` or `@version`); if you need changelog or
   version history for a function, put it in a regular comment or the commit history instead.
+- **Index tags:** Every section of code must have a tag that matches the overview at the top of its file — see
+  [Index tags](#index-tags).
 - **Comment Philosophy:** Comments should explain the intent ("why" this is done) rather than the mechanics ("what"
   the code does), as the code itself should be self-documenting through clear variable naming.
 
-[jsdoc-manual]: https://manual.gamemaker.io/monthly/en/The_Asset_Editors/Code_Editor_Properties/JSDoc_Script_Comments.htm
+[jsdoc-manual]:
+https://manual.gamemaker.io/monthly/en/The_Asset_Editors/Code_Editor_Properties/JSDoc_Script_Comments.htm
 
 #### 6. Resource Management
 
@@ -460,7 +594,8 @@ them.
 
 #### 7. Testing
 
-- New or changed gameplay logic should get coverage in the project's GameMaker test suite where gm-cli's testing
+- Every function that takes an argument must have unit tests — see [Adding a Unit Test](#adding-a-unit-test).
+- Other new or changed logic should also get coverage in the project's GameMaker test suite where gm-cli's testing
   framework supports it — checked by `preview / gm-cli-tests` (see
   [Continuous integration checks](#continuous-integration-checks)). When something genuinely can't be tested that
   way, say so in the pull request description and how you verified it manually instead.
@@ -482,10 +617,219 @@ them.
 - **`with()` reassigns what `self` means:** Inside `with (other_instance) { ... }`, `self` refers to the targeted
   instance, not the instance that ran the `with` statement — `other` refers back to the original caller. Keep this
   straight, especially when nesting `with()` blocks.
-- **No function calls as a `with()` assignment target:** A function call can't sit directly on the left-hand side of
-  an assignment inside a `with` block.
+- **No function calls as an assignment target:** A function call can't sit directly on the left-hand side of an
+  assignment.
   - _Bad:_ `instance_nearest(x, y, obj).speed = 0;` — this errors.
   - _Good:_ `(instance_nearest(x, y, obj)).speed = 0;`, or assign the result to a variable first.
+
+### Adding a New Function
+
+Every function that takes an argument needs four things: the function itself, a schema, unit tests and documentation. A
+pull request that is missing one of them isn't finished.
+
+This example adds a method called `set_highlight()`, which highlights one item by its ID.
+
+#### 1. Write the function
+
+Add it to the end of section `3.2` in the controller's Create event, above `step [3.3a]`. Give it the next free tag and
+add that tag to the overview. Here the tag is shown as `[3.2x]`.
+
+```gml
+    // set_highlight [3.2x]
+
+    /**
+     @function set_highlight()
+     @description Highlights an item, or clears the highlight.
+     @param {Real} _id             Item ID.
+     @param {Bool} _is_highlighted True = highlight, false = clear.
+     */
+    static set_highlight = function(_id, _is_highlighted)
+    {
+        guard_alive();
+        validate("set_highlight", _id, _is_highlighted);
+
+        model.highlighted_id = _is_highlighted ? _id : -1;
+        model.is_dirty = true;
+    }
+```
+
+Keep to this order:
+
+1. **`guard_alive()`** throws an error if the component has been destroyed.
+2. **`validate()`** checks the arguments. Pass the function's name, then every argument in the order it is declared.
+3. **The change itself** is made to `model` only, never to `view`.
+4. **`model.is_dirty = true`** tells the view to rebuild. Leave it out if nothing on screen changes.
+
+Any new model variable, such as `highlighted_id` here, must be declared in the `model` struct `[3.1a]` first. If it
+changes what is drawn, use it in `sync_view()` `[3.1c]`.
+
+A function that takes no arguments doesn't need `validate()` or a schema. Neither does an internal function that only
+receives values which have already been checked.
+
+#### 2. Register its schema
+
+`validate()` looks up a **schema** with the same name as the function, and throws an error if there isn't one. Add the
+schema to the end of stage 3 in `spt_input_validation`, and add its tag to that file's overview. The tag will differ
+from the one in the Create event, because the files are numbered separately.
+
+```gml
+// set_highlight [3.2x]
+
+schema_register("set_highlight",
+[
+    { type: "int32", min: 0 },   // Arg 0: _id. Whole number, 0 or above.
+    { type: "bool" }             // Arg 1: _is_highlighted. True = highlight, false = clear.
+]);
+```
+
+A schema is an array with **one rule per argument, in the same order**. The name must match the one passed to
+`validate()` exactly, and must be unique in the project.
+
+Choose the narrowest type that fits:
+
+| The argument is                       | Rule type   | Options                                  |
+| ------------------------------------- | ----------- | ---------------------------------------- |
+| Any number, such as a coordinate      | `real`      | `min`, `max`, `number`                   |
+| A whole number, such as an ID         | `int32`     | `min`, `max`                             |
+| A whole number too big for `int32`    | `int64`     | `min`, `max`                             |
+| True or false                         | `bool`      | None                                     |
+| One of a fixed set, such as an `enum` | `whitelist` | `allowed` (required)                     |
+| A colour                              | `colour`    | None                                     |
+| A sprite, sound, font or other asset  | `asset`     | `kind`, which should always be set       |
+| Text                                  | `string`    | `minlen`, `maxlen`                       |
+| An array                              | `array`     | `minlen`, `maxlen`, `items`, `positions` |
+| A struct                              | `struct`    | `fields`, `sprite_index`                 |
+| A DS list                             | `ds_list`   | `minlen`, `maxlen`, `positions`          |
+| A DS map                              | `ds_map`    | `minlen`, `maxlen`, `fields`             |
+
+Any rule can also have `nullable: true`, which accepts `undefined`, and `check`, a function for a test that the other
+options can't do. The full reference is at the top of `spt_input_validation`.
+
+Common mistakes:
+
+- **Using `real` for an ID or a quantity.** It accepts 4.5. Use `int32`.
+- **Typing a limit as a number.** Use the same macro as the rest of the code, so that they can't drift apart.
+- **Limiting an enum with `min` and `max`.** List its members in a `whitelist` instead, as it checks the type too.
+- **Forgetting "none" values.** If a function accepts -1 to mean "none", the rule needs `min: -1`.
+- **Expecting a default to skip the check.** A default value is validated like any other, so it must pass its own rule.
+- **Checking something only the component knows**, such as how many items it has. A schema is shared by every component,
+  so check this inside the function.
+
+A mistake in the schema itself throws an error starting with `SCHEMA ERROR` as soon as the game starts.
+
+To add a new rule type or option, add it to both `schema_check_table()` `[2.4]` and `validate_value()` `[1.3]` in
+`spt_input_validation`, and to the rule reference at the top. Copy the
+change to the other projects, as described in [Combining Modules](#combining-modules).
+
+#### 3. Add its unit tests
+
+See [Adding a Unit Test](#adding-a-unit-test).
+
+#### 4. Document it
+
+Add the function to the Methods table in [DEVELOPER.md](DEVELOPER.md), and update the other sections listed in
+[How the code links to DEVELOPER.md](#how-the-code-links-to-developermd).
+
+#### Adding a constructor parameter
+
+Constructor parameters follow the same steps, but their order matters in more places. Add a new parameter **to the
+end**, so that existing calls still work, and give it a default value. Then update all of these in the same order:
+
+1. The JSDoc and parameter list `[2.1]`
+2. The `validate()` call at the top of the constructor
+3. The arguments `[2.3]`, and the `model` or `view` struct that uses it
+4. The constructor's schema, in section `3.1` of `spt_input_validation`
+5. The list of valid arguments in `obj_unit_test` `[2.0]`, along with new tests for it
+6. The Constructor table in `DEVELOPER.md`
+
+### Adding a Unit Test
+
+Unit tests are in the Create event of `obj_unit_test`. Section `2` tests the constructor and section `3` tests the
+methods, using a temporary component created in `[3.1]`. Add a section for the new function before the one that removes
+the temporary component, and add its tag to the overview.
+
+```gml
+    // set_highlight [3.x]
+
+    test_equal("set_highlight highlights an item", function()
+    {
+        test_example.set_highlight(0, true);
+        return test_example.model.highlighted_id;
+    }, 0);
+
+    test_accepts("set_highlight accepts false", function() { test_example.set_highlight(0, false); });
+
+    test_rejects("set_highlight rejects a negative ID", function() { test_example.set_highlight(-1, true); },
+        "SET_HIGHLIGHT ARG 0:");
+    test_rejects("set_highlight rejects a decimal ID", function() { test_example.set_highlight(0.5, true); },
+        "SET_HIGHLIGHT ARG 0:");
+    test_rejects("set_highlight rejects 1 for true", function() { test_example.set_highlight(0, 1); },
+        "SET_HIGHLIGHT ARG 1:");
+    test_rejects("set_highlight rejects a missing value", function() { test_example.set_highlight(0); },
+        "SET_HIGHLIGHT ARG 1:");
+```
+
+| Helper           | Passes if                                                          | Use it for             |
+| ---------------- | ------------------------------------------------------------------ | ---------------------- |
+| `test_accepts()` | The function runs without an error.                                | Valid arguments        |
+| `test_rejects()` | The function throws an error containing the expected text.         | Invalid arguments      |
+| `test_equal()`   | The function returns the expected value.                           | Results                |
+| `accepts_arg()`  | The constructor's schema accepts a value for one argument.         | Constructor parameters |
+| `rejects_arg()`  | The constructor's schema rejects a value, with the expected error. | Constructor parameters |
+
+For each argument, test:
+
+- A typical valid value
+- Each limit, and the first value beyond it
+- The wrong type, such as `"0"` for a number or `1` for a boolean
+- A missing value, if the argument is required
+- Any special value, such as -1 for "none"
+
+Also test that the function does what it should, not only that it accepts its arguments.
+
+Things to know:
+
+- **Expected text is in uppercase**, because `validate()` converts its messages. Include the argument number, such as
+  `ARG 1:`, so that the test can't pass because of a different argument. Arguments are counted from 0.
+- **Test functions can't read local variables from outside them.** Use instance variables, such as `test_example`.
+- **Tests share one component**, so put back anything that a later test relies on.
+
+To run the tests locally, set the `CI` environment variable to any value and start the game. Each test writes a
+`[PASS]` or `[FAIL]` line to the output log, followed by a summary, and then the game closes.
+
+⚠️ **CI reads the result from the log, not from the game's exit code**, which is always 0. It looks for the
+`UNIT TESTS COMPLETE: x passed, y failed.` summary and for lines containing `[FAIL]`. Don't change the wording of either
+without changing the CI script to match.
+
+Before committing, check that the new tests can fail: comment out the function's `validate()` call, run the tests, and
+confirm that they report a failure. Then put it back.
+
+### Combining Modules
+
+Each project is a separate **module**, such as the grid or the palette. Modules don't depend on each other, and each has
+its own controller, globals and macros, so several can be used in one project without changing how they work.
+
+The objects are copied across as they are. Only the files that every module has a copy of need to be merged:
+
+| File                   | Keep one copy of                         | Add from the other module              |
+| ---------------------- | ---------------------------------------- | -------------------------------------- |
+| `spt_input_validation` | Stages `0` to `2`, which are identical   | Stage `3`, its schemas                 |
+| `obj_unit_test`        | Stages `0`, `1` and the summary          | Its controller `[0.2]`, and its tests  |
+| `rm_main`              | The caption and unit testing sections    | The section that loads its controller  |
+
+1. **Check the names.** Schemas are stored by function name alone, so two modules can't both have a function with the
+   same name that calls `validate()`. The second schema would silently replace the first.
+2. **Merge the files** as shown above. In `obj_unit_test`, both modules' tests go before the summary, so that it is only
+   printed once and covers everything.
+3. **Renumber the pasted stages.** The module already there keeps its numbers, and the new one continues after it. For
+   example, the grid's schemas stay as stage `3` and the palette's become stage `4`. Update the overview to match.
+4. **Update the references.** In the new module's `DEVELOPER.md`, change any tags that refer to these three files.
+   Tags in the controller's own events don't change.
+5. **Run the unit tests.** The total should be the sum of both modules' tests, less the ones in stage `1`, which are
+   shared.
+
+Keep stages `0` to `2` of `spt_input_validation` identical in every project. If you change them in one, copy the
+change to the others, otherwise the modules can't be merged this way.
 
 ### Principles
 
@@ -494,22 +838,29 @@ them.
 This project follows the MVC pattern, mapped onto GameMaker's own event structure rather than treated as an
 abstract idea:
 
-- **Model:** the game's actual state — instance variables, structs, and the data owned by the persistent controller
-  (see [Global Declarations](#2-global-declarations)). The Model doesn't know or care how it gets drawn.
-- **View:** the Draw event, exclusively. This is the existing
-  [Draw Events rule](#3-data-structures--syntax) stated in architectural terms: the View may only read the Model to
-  render it, never compute new state.
-- **Controller:** the Step event (and other logic events) — reads input, updates the Model, and decides what the
-  View will have available to render, but never draws anything itself.
+- **Model:** the component's actual state, held in its `model` struct. The Model doesn't know or care how it gets drawn.
+- **View:** the `view` struct, `sync_view()` and `draw()`. The `view` struct holds appearance settings and cached draw
+  data, `sync_view()` rebuilds that data from the Model when `model.is_dirty` is `true`, and `draw()` renders it. This
+  is the existing [Draw Events rule](#3-data-structures--syntax) stated in architectural terms: the View may only read
+  the Model to render it, never change it.
+- **Controller:** the API methods and `step()`. The methods check their arguments and update the Model. `step()` reads
+  input and calls those methods, but never changes the Model directly or draws anything itself.
 
-In practice: if you find yourself calculating a value inside a Draw event, or drawing something from inside a Step
+In practice: if you find yourself changing the Model inside a Draw event, or drawing something from inside a Step
 event, that's an MVC violation as much as it is a Draw Events violation — the two rules are the same rule, just
 named differently.
 
 #### 2. The principle of defensive programming
 
-All functions must be internally sanitised: they should robustly handle any input without causing an unhandled
-exception.
+All functions must check their input before using it, so that a mistake is caught where it happens and not later on, as
+a confusing error somewhere else.
+
+- **An invalid argument** is a mistake in the calling code. `validate()` stops the game with an error that names the
+  function and the argument. Don't catch it or quietly correct the value, as this hides the mistake.
+- **A valid argument that doesn't apply**, such as the ID of an item that doesn't exist, can happen in normal use.
+Ignore it, or return a value such as `undefined` or -1. It must never cause an error.
+
+See [Adding a New Function](#adding-a-new-function) for how to set this up.
 
 #### 3. The principle of modularity
 
@@ -537,6 +888,8 @@ Before committing, ask:
 1. Are there any built-in GameMaker functions I can use to optimise this?
 2. Have I optimised for performance?
 3. Have I followed the design philosophy and coding rules?
+4. Does every function that takes an argument have a schema and unit tests, and do all the tests pass?
+5. Do the index tags match the overview, and have I updated `DEVELOPER.md`?
 
 ---
 
@@ -548,7 +901,7 @@ If you have any problems with the repository or have any suggestions please cont
 
 You may also contact us via our [website](https://ninjamonkeygames.com).
 
-Any bugs should be raised as an [issue](https://github.com/NinjaMonkeyGames/gm-grid-utility/issues) on
+Any bugs should be raised as an [issue](../../issues) on
 GitHub — except a security vulnerability, which should go through [SECURITY.md](SECURITY.md) instead of a public
 issue.
 

@@ -5,8 +5,8 @@
 // CI environment is detected.
 //
 // 0   Setup
-//     0.1 Counters          0.2 Controller        0.3 Result helpers
-//     0.4 Constructor helpers
+//     0.1 Crash handler & counters                0.2 Controller
+//     0.3 Result helpers    0.4 Constructor helpers
 // 1   General validation
 // 2   Constructor inputs
 //     2.1 Sprites           2.2 Scales            2.3 Alphas
@@ -24,7 +24,15 @@
 
 // [0] SETUP //
 
-// Counters [0.1]
+// Crash handler & counters [0.1]
+// Without the handler, an error outside a test opens GameMaker's error window. Nobody can
+// close it in CI, so the job would hang. This logs the error and lets the game close.
+
+exception_unhandled_handler(function(_error)
+{
+    show_debug_message("[FAIL] Game crashed: " + string(_error));
+    return 0;
+});
 
 global.test_pass = 0;
 global.test_fail = 0;
@@ -53,12 +61,12 @@ test_result = function(_name, _passed, _info = "")
     if (_passed)
     {
         global.test_pass++;
-        show_debug_message("PASS: " + _name);
+        show_debug_message("[PASS] " + _name);
     }
     else
     {
         global.test_fail++;
-        show_debug_message("FAIL: " + _name + " - " + _info);
+        show_debug_message("[FAIL] " + _name + " - " + _info);
     }
 };
 
@@ -469,6 +477,7 @@ show_debug_message("UNIT TESTS COMPLETE: " + string(global.test_pass) + " passed
     + string(global.test_fail) + " failed.");
 show_debug_message("==============================================");
 
-// Exit code 0 tells CI that every test passed. Exit code 1 tells it that at least one failed.
+// The exit code is always 0. CI reads the result from the summary and [FAIL] lines above, so
+// don't change their wording.
 
-game_end(global.test_fail == 0 ? 0 : 1);
+game_end(0);
