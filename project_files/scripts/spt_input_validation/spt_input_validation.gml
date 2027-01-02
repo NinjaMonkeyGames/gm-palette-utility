@@ -102,14 +102,14 @@
 //   missing type, min above max) throws via schema_fail [2.5] with the prefix
 //   SCHEMA ERROR, so it is easy to tell apart from a data error.
 //
-// The PALETTE_LIMIT_ macros and the PALETTE_STATE enum used by the schemas must
-// exist in the project. Both are declared in the palette controller's Create event.
+// Every macro and enum used by the schemas must exist in the project. They are declared in
+// the Create event of the module that uses them.
 //
 // TAG KEY
 //   [n]      Stage            [n.n]    Section
 //   [n.na]   Sub-section      [n.na.n] Step inside a sub-section
 //   A step that is a single line is commented inline at the end of that line.
-//   In the schemas stage, a section is a main function (such as the palette constructor)
+//   In the schemas stage, a section is a main function (such as a constructor)
 //   or the group of helper functions that belong to it. Each helper is a sub-section.
 //   Stage numbers start at 0. A comment that describes code is followed by a blank line.
 // =============================================================================
@@ -169,13 +169,13 @@ function validate(_function_name)
     if (_supplied > array_length(_rules)) validate_fail($"{_function_name}: GOT {_supplied} ARGUMENTS BUT ONLY {array_length(_rules)} RULES");
 
     // Rule loop [1.2c]
-    // Argument i is argument[i + 1], because argument[0] is the function name.
+    // Argument _i is argument[_i + 1], because argument[0] is the function name.
 
-    for (var i = 0; i < array_length(_rules); i++)
+    for (var _i = 0; _i < array_length(_rules); _i++)
     {
-        var _value = (i < _supplied) ? argument[i + 1] : undefined;
+        var _value = (_i < _supplied) ? argument[_i + 1] : undefined;
 
-        validate_value(_value, _rules[i], $"{_function_name} arg {i}");
+        validate_value(_value, _rules[_i], $"{_function_name} arg {_i}");
     }
 }
 
@@ -321,9 +321,9 @@ function validate_value(_value, _rule, _label)
 
             var _found = false;
 
-            for (var i = 0; i < array_length(_rule.allowed); i++)
+            for (var _i = 0; _i < array_length(_rule.allowed); _i++)
             {
-                if (typeof(_value) == typeof(_rule.allowed[i]) && _value == _rule.allowed[i])
+                if (typeof(_value) == typeof(_rule.allowed[_i]) && _value == _rule.allowed[_i])
                 {
                     _found = true;
                     break;
@@ -349,9 +349,9 @@ function validate_value(_value, _rule, _label)
 
             if (variable_struct_exists(_rule, "items"))
             {
-                for (var i = 0; i < array_length(_value); i++)
+                for (var _i = 0; _i < array_length(_value); _i++)
                 {
-                    validate_value(_value[i], _rule.items, $"{_label}[{i}]");
+                    validate_value(_value[_i], _rule.items, $"{_label}[{_i}]");
                 }
             }
 
@@ -359,11 +359,11 @@ function validate_value(_value, _rule, _label)
 
             if (variable_struct_exists(_rule, "positions"))
             {
-                for (var j = 0; j < array_length(_rule.positions); j++)
+                for (var _j = 0; _j < array_length(_rule.positions); _j++)
                 {
-                    var _element = (j < array_length(_value)) ? _value[j] : undefined;
+                    var _element = (_j < array_length(_value)) ? _value[_j] : undefined;
 
-                    validate_value(_element, _rule.positions[j], $"{_label}[{j}]");
+                    validate_value(_element, _rule.positions[_j], $"{_label}[{_j}]");
                 }
 
                 if (array_length(_value) > array_length(_rule.positions)) validate_fail($"{_label}: ARRAY HAS {array_length(_value)} ELEMENTS BUT THE RULE ONLY DEFINES {array_length(_rule.positions)}");   // Extra elements beyond the last position [1.3i.5]
@@ -384,18 +384,18 @@ function validate_value(_value, _rule, _label)
             {
                 var _names = struct_get_names(_rule.fields);
 
-                for (var i = 0; i < array_length(_names); i++)
+                for (var _i = 0; _i < array_length(_names); _i++)
                 {
-                    validate_value(_value[$ _names[i]], _rule.fields[$ _names[i]], $"{_label}.{_names[i]}");
+                    validate_value(_value[$ _names[_i]], _rule.fields[$ _names[_i]], $"{_label}.{_names[_i]}");
                 }
 
                 // Unexpected fields [1.3j.3]
 
                 var _given = struct_get_names(_value);
 
-                for (var k = 0; k < array_length(_given); k++)
+                for (var _k = 0; _k < array_length(_given); _k++)
                 {
-                    if (!variable_struct_exists(_rule.fields, _given[k])) validate_fail($"{_label}.{_given[k]}: UNEXPECTED FIELD");
+                    if (!variable_struct_exists(_rule.fields, _given[_k])) validate_fail($"{_label}.{_given[_k]}: UNEXPECTED FIELD");
                 }
             }
 
@@ -427,11 +427,11 @@ function validate_value(_value, _rule, _label)
 
             if (variable_struct_exists(_rule, "positions"))
             {
-                for (var j = 0; j < array_length(_rule.positions); j++)
+                for (var _j = 0; _j < array_length(_rule.positions); _j++)
                 {
-                    var _entry = (j < ds_list_size(_value)) ? ds_list_find_value(_value, j) : undefined;
+                    var _entry = (_j < ds_list_size(_value)) ? ds_list_find_value(_value, _j) : undefined;
 
-                    validate_value(_entry, _rule.positions[j], $"{_label}[{j}]");
+                    validate_value(_entry, _rule.positions[_j], $"{_label}[{_j}]");
                 }
 
                 if (ds_list_size(_value) > array_length(_rule.positions)) validate_fail($"{_label}: LIST HAS {ds_list_size(_value)} ENTRIES BUT THE RULE ONLY DEFINES {array_length(_rule.positions)}");   // Extra entries beyond the last position [1.3k.4]
@@ -457,9 +457,9 @@ function validate_value(_value, _rule, _label)
             {
                 var _keys = struct_get_names(_rule.fields);
 
-                for (var i = 0; i < array_length(_keys); i++)
+                for (var _i = 0; _i < array_length(_keys); _i++)
                 {
-                    validate_value(ds_map_find_value(_value, _keys[i]), _rule.fields[$ _keys[i]], $"{_label}.{_keys[i]}");
+                    validate_value(ds_map_find_value(_value, _keys[_i]), _rule.fields[$ _keys[_i]], $"{_label}.{_keys[_i]}");
                 }
 
                 // Unexpected keys [1.3l.4]
@@ -538,9 +538,9 @@ function schema_check(_function_name, _rules)
     if (!is_string(_function_name)) schema_fail("FUNCTION NAME MUST BE A STRING, GOT " + typeof(_function_name));
     if (!is_array(_rules)) schema_fail($"{_function_name}: RULES MUST BE AN ARRAY, GOT {typeof(_rules)}");
 
-    for (var i = 0; i < array_length(_rules); i++)
+    for (var _i = 0; _i < array_length(_rules); _i++)
     {
-        schema_check_rule(_rules[i], $"{_function_name} RULE {i}");
+        schema_check_rule(_rules[_i], $"{_function_name} RULE {_i}");
     }
 }
 
@@ -572,9 +572,9 @@ function schema_check_rule(_rule, _path)
 
     var _names = struct_get_names(_rule);
 
-    for (var i = 0; i < array_length(_names); i++)
+    for (var _i = 0; _i < array_length(_names); _i++)
     {
-        var _name  = _names[i];
+        var _name  = _names[_i];
         var _value = _rule[$ _name];
 
         if (_name == "type") continue;
@@ -597,9 +597,9 @@ function schema_check_rule(_rule, _path)
 
     if (!is_undefined(_required))
     {
-        for (var j = 0; j < array_length(_required); j++)
+        for (var _j = 0; _j < array_length(_required); _j++)
         {
-            if (!variable_struct_exists(_rule, _required[j])) schema_fail($"{_path}: TYPE '{_rule.type}' NEEDS THE OPTION '{_required[j]}'");
+            if (!variable_struct_exists(_rule, _required[_j])) schema_fail($"{_path}: TYPE '{_rule.type}' NEEDS THE OPTION '{_required[_j]}'");
         }
     }
 
@@ -618,13 +618,13 @@ function schema_check_rule(_rule, _path)
         var _bit_limit = (_rule.type == "int32") ? power(2, 31) : power(2, 63);
         var _bounds    = ["min", "max"];
 
-        for (var m = 0; m < array_length(_bounds); m++)
+        for (var _m = 0; _m < array_length(_bounds); _m++)
         {
-            if (!variable_struct_exists(_rule, _bounds[m])) continue;
+            if (!variable_struct_exists(_rule, _bounds[_m])) continue;
 
-            var _bound = _rule[$ _bounds[m]];
+            var _bound = _rule[$ _bounds[_m]];
 
-            if (_bound < -_bit_limit || _bound > _bit_limit - 1) schema_fail($"{_path}: {_bounds[m]} {_bound} DOES NOT FIT IN A SIGNED {_rule.type}");
+            if (_bound < -_bit_limit || _bound > _bit_limit - 1) schema_fail($"{_path}: {_bounds[_m]} {_bound} DOES NOT FIT IN A SIGNED {_rule.type}");
         }
     }
 
@@ -692,9 +692,9 @@ function schema_check_kind(_value, _kind, _path)
 
             if (is_string(_value))
             {
-                for (var i = 0; i < array_length(_kinds); i++)
+                for (var _i = 0; _i < array_length(_kinds); _i++)
                 {
-                    if (_value == _kinds[i]) { _found = true; break; }
+                    if (_value == _kinds[_i]) { _found = true; break; }
                 }
             }
 
@@ -722,9 +722,9 @@ function schema_check_kind(_value, _kind, _path)
 
             if (!is_array(_value)) schema_fail($"{_path}: MUST BE AN ARRAY OF RULES, GOT {typeof(_value)}");
 
-            for (var j = 0; j < array_length(_value); j++)
+            for (var _j = 0; _j < array_length(_value); _j++)
             {
-                schema_check_rule(_value[j], $"{_path}[{j}]");
+                schema_check_rule(_value[_j], $"{_path}[{_j}]");
             }
 
         break;
@@ -737,9 +737,9 @@ function schema_check_kind(_value, _kind, _path)
 
             var _names = struct_get_names(_value);
 
-            for (var k = 0; k < array_length(_names); k++)
+            for (var _k = 0; _k < array_length(_names); _k++)
             {
-                schema_check_rule(_value[$ _names[k]], $"{_path}.{_names[k]}");
+                schema_check_rule(_value[$ _names[_k]], $"{_path}.{_names[_k]}");
             }
 
         break;

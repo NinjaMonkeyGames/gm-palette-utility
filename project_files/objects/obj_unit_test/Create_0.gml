@@ -9,6 +9,7 @@
 //     0.3 Result helpers    0.4 Constructor helpers
 // 1   General validation
 // 2   Constructor inputs
+//     2.0 Valid arguments
 //     2.1 Sprites           2.2 Scales            2.3 Alphas
 //     2.4 Angles            2.5 Offsets           2.6 Line break
 //     2.7 Sounds            2.8 Constructor calls validate
@@ -141,33 +142,29 @@ test_equal = function(_name, _func, _expected)
 
 // Constructor helpers [0.4]
 // These check one constructor argument at a time, by passing a full set of valid
-// arguments to validate() with that one replaced.
+// arguments to validate() with that one replaced. Each module sets arg_function and
+// arg_defaults before using them.
 
-arg_index = 0;
-arg_value = undefined;
+arg_function = "";           // Name the constructor's schema is registered under.
+arg_defaults = [];           // One valid value per argument, in order.
+arg_index    = 0;
+arg_value    = undefined;
 
-run_palette_arg = function()
+run_arg = function()
 {
-    var _args =
-    [
-        "palette",
-        spr_enabled, spr_disabled, spr_inset,       // Args 0 to 2
-        0.5, 0.4, 0.45,                             // Args 3 to 5
-        1, 1, 1,                                    // Args 6 to 8
-        0, 0, 0,                                    // Args 9 to 11
-        128, 128,                                   // Args 12 and 13
-        10,                                         // Arg 14
-        snd_click, snd_hover, snd_inset, snd_disabled    // Args 15 to 18
-    ];
+    var _args = [arg_function];
 
-    _args[arg_index + 1] = arg_value; // Entry 0 is the function name.
+    for (var _i = 0; _i < array_length(arg_defaults); ++_i)
+    {
+        array_push(_args, (_i == arg_index) ? arg_value : arg_defaults[_i]);
+    }
 
     script_execute_ext(validate, _args);
 };
 
 /**
  @function accepts_arg()
- @description Passes if the palette schema accepts a value for one argument.
+ @description Passes if the constructor's schema accepts a value for one argument.
  @param {Real}   _index Argument number, from 0.
  @param {Any}    _value Value to try.
  @param {String} _name  Test name.
@@ -176,12 +173,12 @@ accepts_arg = function(_index, _value, _name)
 {
     arg_index = _index;
     arg_value = _value;
-    test_accepts("palette arg " + string(_index) + " accepts " + _name, run_palette_arg);
+    test_accepts(arg_function + " arg " + string(_index) + " accepts " + _name, run_arg);
 };
 
 /**
  @function rejects_arg()
- @description Passes if the palette schema rejects a value for one argument.
+ @description Passes if the constructor's schema rejects a value for one argument.
  @param {Real}   _index  Argument number, from 0.
  @param {Any}    _value  Value to try.
  @param {String} _name   Test name.
@@ -191,7 +188,7 @@ rejects_arg = function(_index, _value, _name, _reason)
 {
     arg_index = _index;
     arg_value = _value;
-    test_rejects("palette arg " + string(_index) + " rejects " + _name, run_palette_arg, _reason);
+    test_rejects(arg_function + " arg " + string(_index) + " rejects " + _name, run_arg, _reason);
 };
 
 
@@ -204,11 +201,27 @@ test_rejects("validate rejects an unknown function name", function()
 
 test_rejects("validate rejects too many arguments", function()
 {
-    validate("set_sticky", 0, true, 1);
-}, "GOT 3 ARGUMENTS");
+    schema_register("unit_test", [{ type: "bool" }]);
+    validate("unit_test", true, 1);
+}, "GOT 2 ARGUMENTS");
 
 
 // [2] CONSTRUCTOR INPUTS //
+
+// Valid arguments [2.0]
+
+arg_function = "palette";
+
+arg_defaults =
+[
+    spr_enabled, spr_disabled, spr_inset,       // Args 0 to 2
+    0.5, 0.4, 0.45,                             // Args 3 to 5
+    1, 1, 1,                                    // Args 6 to 8
+    0, 0, 0,                                    // Args 9 to 11
+    128, 128,                                   // Args 12 and 13
+    10,                                         // Arg 14
+    snd_click, snd_hover, snd_inset, snd_disabled    // Args 15 to 18
+];
 
 // Sprites [2.1]
 // The wrong kind of asset only has to cause an error, as the wording can come from
